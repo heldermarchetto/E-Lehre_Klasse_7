@@ -369,10 +369,70 @@ ul.small2{font-size:.97rem;padding-left:20px}
 .trev .rvt{margin-left:auto;font-size:.78rem;color:#5b6577}
 .trev .rvt.warn{color:#b45309}.trev .rvt.over{color:#b91c1c}
 .trev .tip{margin-top:5px;background:#fff8e1;border-radius:8px;padding:5px 10px}
+body.lk-mode .testbox .titems{display:block!important}
 </style>
 </head>
 <body>
 <noscript>Bitte öffne diese Seite in einem Browser (Safari, Chrome, Edge) mit JavaScript.</noscript>
+
+<script>
+/* =====================================================================
+   👩‍🏫 LEHRKRAFT-MODUS: Wer mit einem Zugang der Klasse „LK“ angemeldet ist,
+   – bekommt keine 👀-Warnung beim Verlassen der Seite (und es wird nichts gezählt),
+   – kann alle Teile der Seite öffnen (auch Tests und gesperrte Schritte),
+   – sieht bei jeder Aufgabe die richtige Lösung (lila Kasten).
+   ===================================================================== */
+const LK = (function () {
+  const RE = /(^|[^a-z0-9])lk([^a-z0-9]|$)/i;
+  let on = false, wrapped = false;
+  const items = [];
+  const escH = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function wrapAway() {
+    if (wrapped) return; wrapped = true;
+    ['awayStart', 'awayEnd', 'awayAlarm'].forEach(n => {
+      try { const f = window[n]; if (typeof f === 'function') window[n] = function () { if (on) return; return f.apply(this, arguments); }; } catch (e) { }
+    });
+  }
+  function paintOne(x) {
+    let d = null; for (const c of x.el.children) if (c.classList && c.classList.contains('lksol')) d = c;
+    if (!on) { if (d) d.remove(); return; }
+    let t = ''; try { t = x.txt(); } catch (e) { t = ''; }
+    if (t == null || t === '') { if (d) d.remove(); return; }
+    if (!d) { d = document.createElement('div'); d.className = 'lksol'; x.el.appendChild(d); }
+    d.innerHTML = '👩‍🏫 <b>Lösung:</b> ' + (x.html ? t : escH(t));
+  }
+  function paint() { for (let i = items.length - 1; i >= 0; i--) { if (!items[i].el.isConnected) { items.splice(i, 1); continue; } paintOne(items[i]); } }
+  /** el: Element der Aufgabe · txt(): Lösungstext · html: true, wenn txt() HTML liefert */
+  function reg(el, txt, html) { if (!el) return; const x = { el, txt, html: !!html }; items.push(x); if (on) paintOne(x); }
+  function banner() {
+    let b = document.getElementById('lkBanner');
+    if (!on) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'lkBanner'; b.title = 'Lehrkraft-Modus: Lösungen sichtbar · alles freigeschaltet · keine 👀-Meldung'; b.textContent = '👩‍🏫 Lehrkraft-Modus'; b.onclick = () => b.classList.toggle('lk-open'); document.body.appendChild(b); }
+  }
+  function check() {
+    wrapAway();
+    let u = null; try { u = (typeof Cloud !== 'undefined' && Cloud.active && Cloud.active()) ? Cloud.user() : null; } catch (e) { }
+    const v = !!(u && RE.test(String(u.klasse || '')));
+    if (v === on) return;
+    on = v; document.body.classList.toggle('lk-mode', on); banner();
+    try { const ao = document.getElementById('awayOv'); if (on && ao) ao.remove(); } catch (e) { }
+    try { if (typeof window.LK_ON_CHANGE === 'function') window.LK_ON_CHANGE(on); } catch (e) { }
+    paint();
+  }
+  function boot() {
+    const st = document.createElement('style');
+    st.textContent = `.lksol{margin:8px 0 2px;background:#f3e8ff;border:2px dashed #7c3aed;border-radius:10px;padding:6px 10px;color:#4c1d95;font-size:.95em;line-height:1.45}
+#lkBanner{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:8600;background:#7c3aed;color:#fff;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;font-family:inherit}
+#lkBanner.lk-open::after{content:' · Lösungen sichtbar · alles frei · keine 👀-Meldung'}
+@media print{.lksol,#lkBanner{display:none!important}}`;
+    document.head.appendChild(st);
+    check(); setInterval(check, 1000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 0);
+  return { on: () => on, reg, paint, check };
+})();
+
+</script>
 <script>
 function zahlNorm(s){ s=String(s==null?'':s); try{ s=s.normalize('NFKC'); }catch(e){} return s.replace(/[、，﹐،٫]/g,',').replace(/[。．﹒]/g,'.').replace(/[\u200B-\u200D\u2060\uFEFF]/g,'').replace(/[−–—﹣－‐‑]/g,'-'); }  /* breite Zeichen von chinesischen Tastaturen (z. B. „，“) in normale umwandeln */
 
@@ -1331,6 +1391,7 @@ function setWrongTag(el,id){ const n=STATE.wrong[id]||0; $('.wrongtag',el).textC
 
 function wireCommon(el, def, api){
   const id=def.id;
+  LK.reg(el, ()=> api.rightText ? api.rightText() : '');
   const fb=$('.feedback',el), rv=$('.reveal',el), hint=$('.hint',el), btn=$('.check',el);
   ['pointerdown','focusin','input','change'].forEach(ev=>el.addEventListener(ev,()=>QT.touch(id)));
   btn.onclick = ()=>{
@@ -2797,16 +2858,16 @@ const K1 = [
  {t: 'match', id: 'k1-u0', label: 'Wörter-Check', q: 'Welches englische Wort passt?', pairs: [['das Elektron', 'electron'], ['der Atomkern', 'nucleus'], ['anziehen', 'to attract'], ['abstoßen', 'to repel'], ['die Ladung', 'charge'], ['reiben', 'to rub']]},
  {t: 'cloze', id: 'k1-u1', q: 'Ergänze.', lines: ['Ein Atom besteht aus einem {*Kern|Elektron} und einer Hülle mit {*Elektronen|Protonen}.', 'Der Kern ist {*positiv|negativ|neutral} geladen, die Elektronen sind {*negativ|positiv|neutral} geladen.']},
  {t: 'mc', id: 'k1-u2', q: 'Ein Körper hat <b>mehr Elektronen</b> als positive Ladungen. Er ist …', opts: ['negativ geladen', 'positiv geladen', 'neutral'], a: 0, row: true},
- {t: 'mc', id: 'k1-u3', q: 'Du reibst einen Kunststoffstab an einem Tuch. Danach ist der Stab negativ geladen. Was ist mit dem Tuch?', opts: ['Es ist positiv geladen, weil ihm Elektronen fehlen.', 'Es ist auch negativ geladen.', 'Es bleibt neutral.'], a: 0, hint: 'Die Elektronen auf dem Stab kommen vom Tuch.'},
+ {t: 'mc', id: 'k1-u3', q: 'Du reibst einen Kunststoffstab an einem Tuch. Danach ist der Stab negativ geladen. Was ist mit dem Tuch?', opts: ['Es ist positiv geladen, weil ihm Elektronen fehlen.', 'Es ist auch negativ geladen, weil es Elektronen bekommt.', 'Es bleibt neutral, weil sich nichts am Tuch ändert.'], a: 0, hint: 'Die Elektronen auf dem Stab kommen vom Tuch.'},
  {t: 'mc', id: 'k1-u4', q: 'Welche Paare <b>ziehen sich an</b>?', opts: ['+ und −', '− und +', '+ und +', '− und −'], a: [0, 1]},
  {t: 'mc', id: 'k1-u5', q: 'Zwei negativ geladene Ballons hängen nebeneinander. Du bringst sie <b>näher</b> zusammen. Was passiert?', opts: ['Sie stoßen sich stärker ab.', 'Sie stoßen sich schwächer ab.', 'Sie ziehen sich an.'], a: 0},
- {t: 'mc', id: 'k1-u6', q: 'Ein Elektroskop zeigt einen großen Ausschlag. Was weißt du?', opts: ['Es ist stark geladen – ob positiv oder negativ, weiß man nicht.', 'Es ist stark positiv geladen.', 'Es ist stark negativ geladen.', 'Es ist neutral.'], a: 0},
- {t: 'mc', id: 'k1-u7', q: 'Ein negativ geladenes Elektroskop wird mit einem gleich stark <b>positiv</b> geladenen Stab berührt. Was passiert mit dem Zeiger?', opts: ['Er geht zurück: Die Ladungen gleichen sich aus.', 'Er schlägt noch weiter aus.', 'Nichts passiert.'], a: 0, explain: 'Positive und negative Ladung neutralisieren sich.'},
+ {t: 'mc', id: 'k1-u6', q: 'Ein Elektroskop zeigt einen großen Ausschlag. Was weißt du?', opts: ['Es ist stark geladen – ob positiv oder negativ, weiß man nicht.', 'Es ist stark positiv geladen – das sieht man am Ausschlag.', 'Es ist stark negativ geladen – das sieht man am Ausschlag.', 'Es ist neutral, der Zeiger zeigt nur Wärme an.'], a: 0},
+ {t: 'mc', id: 'k1-u7', q: 'Ein negativ geladenes Elektroskop wird mit einem gleich stark <b>positiv</b> geladenen Stab berührt. Was passiert mit dem Zeiger?', opts: ['Er geht zurück: Die Ladungen gleichen sich aus.', 'Er schlägt noch weiter aus, weil mehr Ladung kommt.', 'Nichts passiert, der Zeiger bleibt einfach stehen.'], a: 0, explain: 'Positive und negative Ladung neutralisieren sich.'},
  {t: 'mc', id: 'k1-u8', label: 'Knobelaufgabe ⭐', q: 'Warum stehen beim Kämmen manchmal die Haare zu Berge?', opts: ['Die Haare werden gleichnamig geladen und stoßen sich gegenseitig ab.', 'Die Haare werden ungleichnamig geladen und ziehen sich an.', 'Der Kamm ist magnetisch.'], a: 0},
 
  {t: 'h2', text: '🔧 Versuch', id: 'k1-V'},
  {t: 'html', html: `<div class="vstep"><div class="vn">1</div><div><b>Der fliegende Papierschnipsel.</b> Material: Luftballon, Wollpullover oder Haare, kleine Papierschnipsel.<br>Reibe den Ballon kräftig am Pullover. Halte ihn dann langsam über die Papierschnipsel. Beobachte!</div></div>`},
- {t: 'mc', id: 'k1-v1', q: 'Was beobachtest du?', opts: ['Die Schnipsel springen hoch und bleiben am Ballon hängen.', 'Die Schnipsel bewegen sich nicht.', 'Die Schnipsel werden weggeblasen.'], a: 0, explain: 'Der geladene Ballon zieht die (neutralen) Schnipsel an. Im Papier werden die Ladungen ein bisschen verschoben – das nennt man Influenz.'},
+ {t: 'mc', id: 'k1-v1', q: 'Was beobachtest du?', opts: ['Die Schnipsel springen hoch und bleiben am Ballon hängen.', 'Die Schnipsel bewegen sich nicht, weil Papier neutral ist.', 'Die Schnipsel werden vom Ballon weggestoßen und fliegen weg.'], a: 0, explain: 'Der geladene Ballon zieht die (neutralen) Schnipsel an. Im Papier werden die Ladungen ein bisschen verschoben – das nennt man Influenz.'},
  {t: 'foto', id: 'k1-fV', key: 'V1', title: 'Ballon und Papierschnipsel', text: 'Fotografiere den Ballon, wenn die Papierschnipsel daran hängen (oder hochspringen).'},
 
  {t: 'h2', text: '📝 Test', id: 'k1-Tst'},
@@ -2848,10 +2909,10 @@ const K2 = [
  {t: 'mc', id: 'k2-u1', q: 'Warum leiten Metalle den elektrischen Strom?', opts: ['Sie haben frei bewegliche Elektronen.', 'Ihre Atome können sich frei bewegen.', 'Sie sind schwer und hart.'], a: 0},
  {t: 'mc', id: 'k2-u2', q: 'Welche Stoffe sind <b>Leiter</b>?', opts: ['Kupfer', 'Bleistiftmine', 'Salzwasser', 'Glas', 'Radiergummi', 'Aluminiumfolie'], a: [0, 1, 2, 5]},
  {t: 'cloze', id: 'k2-u3', q: 'Ergänze.', lines: ['Elektrischer Strom ist {*fließende Ladung|stehende Ladung|warme Luft}. In Metallen bewegen sich die freien {*Elektronen|Atomkerne} vom {*Minuspol|Pluspol} zum {*Pluspol|Minuspol}.']},
- {t: 'mc', id: 'k2-u4', q: 'Warum ist ein Kabel außen aus Kunststoff?', opts: ['Kunststoff ist ein Isolator. Er schützt uns vor dem Strom.', 'Kunststoff leitet den Strom besonders gut.', 'Damit das Kabel bunt ist.'], a: 0},
- {t: 'mc', id: 'k2-u5', q: 'Warum leuchtet die Lampe sofort, obwohl die Elektronen sehr langsam sind?', opts: ['Das Kabel ist voller Elektronen. Alle beginnen gleichzeitig zu wandern.', 'Die Elektronen sind in Wirklichkeit lichtschnell.', 'Die Lampe hat eigene Elektronen gespeichert.'], a: 0},
- {t: 'mc', id: 'k2-u6', q: 'Warum ist ein Föhn in der Nähe der Badewanne gefährlich?', opts: ['Das Badewasser leitet. Fällt der Föhn hinein, kann Strom durch den Körper fließen.', 'Der Föhn wird zu heiß.', 'Das Wasser macht den Föhn stärker.'], a: 0},
- {t: 'mc', id: 'k2-u7', label: 'Knobelaufgabe ⭐', q: 'Luft ist normalerweise ein Isolator. Warum gibt es trotzdem Blitze?', opts: ['Bei sehr hoher Spannung wird die Luft für kurze Zeit zum Leiter.', 'Blitze fließen gar nicht durch die Luft.', 'Regentropfen bilden einen Draht.'], a: 0},
+ {t: 'mc', id: 'k2-u4', q: 'Warum ist ein Kabel außen aus Kunststoff?', opts: ['Kunststoff ist ein Isolator. Er schützt uns vor dem Strom.', 'Kunststoff leitet den Strom besonders gut zum Gerät.', 'Damit das Kabel bunt und leicht zu biegen ist.'], a: 0},
+ {t: 'mc', id: 'k2-u5', q: 'Warum leuchtet die Lampe sofort, obwohl die Elektronen sehr langsam sind?', opts: ['Das Kabel ist voller Elektronen. Alle beginnen gleichzeitig zu wandern.', 'Die Elektronen sind in Wirklichkeit so schnell wie das Licht.', 'Die Lampe hat eigene Elektronen gespeichert und gibt sie ab.'], a: 0},
+ {t: 'mc', id: 'k2-u6', q: 'Warum ist ein Föhn in der Nähe der Badewanne gefährlich?', opts: ['Wasser leitet. Fällt der Föhn hinein, fließt Strom durch den Körper.', 'Der Föhn wird im Wasser zu heiß und kann dann explodieren.', 'Das Wasser macht den Föhn stärker, und er bläst zu heiß.'], a: 0},
+ {t: 'mc', id: 'k2-u7', label: 'Knobelaufgabe ⭐', q: 'Luft ist normalerweise ein Isolator. Warum gibt es trotzdem Blitze?', opts: ['Bei sehr hoher Spannung wird die Luft für kurze Zeit zum Leiter.', 'Blitze fließen gar nicht durch die Luft, sondern durch Wolken.', 'Die Regentropfen bilden zusammen einen langen Draht.'], a: 0},
 
  {t: 'h2', text: '📝 Test', id: 'k2-Tst'},
  {t: 'test', id: 'k2-T', title: 'Test Kapitel 2: Leiter und Isolatoren', items: [
@@ -2859,8 +2920,8 @@ const K2 = [
    {t: 'mc', id: 'k2-t2', q: 'In welche Richtung bewegen sich die Elektronen in einem Draht?', opts: ['vom Minuspol zum Pluspol', 'vom Pluspol zum Minuspol', 'sie bewegen sich gar nicht'], a: 0},
    {t: 'mc', id: 'k2-t3', q: 'Welcher Stoff ist ein Isolator?', opts: ['Porzellan', 'Eisen', 'Graphit', 'Salzwasser'], a: 0, row: true},
    {t: 'mc', id: 'k2-t4', q: 'Welche Teilchen sitzen im Metall fest an ihrem Platz?', opts: ['die Atomrümpfe', 'die freien Elektronen', 'beide'], a: 0, row: true},
-   {t: 'mc', id: 'k2-t5', q: 'Warum ist die Steckdose für Versuche verboten?', opts: ['230 V sind lebensgefährlich – unser Körper leitet den Strom.', 'Sie liefert zu wenig Strom.', 'Sie ist aus Kunststoff.'], a: 0},
-   {t: 'mc', id: 'k2-t6', q: 'Kunststoff leitet nicht, weil …', opts: ['seine Elektronen fest an die Atome gebunden sind.', 'er keine Elektronen hat.', 'er zu leicht ist.'], a: 0}]}
+   {t: 'mc', id: 'k2-t5', q: 'Warum ist die Steckdose für Versuche verboten?', opts: ['230 V sind lebensgefährlich – unser Körper leitet den Strom.', 'Sie liefert zu wenig Strom für ein Experiment im Unterricht.', 'Sie ist aus Kunststoff und kann deshalb schnell kaputtgehen.'], a: 0},
+   {t: 'mc', id: 'k2-t6', q: 'Kunststoff leitet nicht, weil …', opts: ['seine Elektronen fest an die Atome gebunden sind.', 'er überhaupt keine Elektronen in seinen Atomen hat.', 'er zu leicht ist und die Elektronen nicht halten kann.'], a: 0}]}
 ];
 
 /* ============================== KAPITEL 3 ============================== */
@@ -2893,11 +2954,11 @@ const K3 = [
  {t: 'mc', id: 'k3-u2', q: `Welches Bauteil hat dieses Schaltzeichen? ${sz('bat')}`, opts: ['Batterie', 'Glühlampe', 'LED', 'Verzweigung'], a: 0, row: true},
  {t: 'mc', id: 'k3-u3', q: `Welches Bauteil hat dieses Schaltzeichen? ${sz('led')}`, opts: ['Leuchtdiode (LED)', 'Schalter', 'Motor', 'Glühlampe'], a: 0, row: true},
  {t: 'mc', id: 'k3-u4', q: 'Wann leuchtet eine Lampe?', opts: ['wenn der Stromkreis geschlossen ist', 'wenn nur ein Kabel an der Batterie hängt', 'wenn der Schalter offen ist'], a: 0},
- {t: 'mc', id: 'k3-u5', q: 'Was ist ein Kurzschluss?', opts: ['eine direkte Verbindung der beiden Pole ohne Gerät', 'ein sehr kurzes Kabel mit Lampe', 'ein offener Schalter'], a: 0},
- {t: 'mc', id: 'k3-u6', q: 'Was passiert bei einem Kurzschluss?', opts: ['Es fließt ein sehr starker Strom. Kabel und Quelle werden heiß.', 'Es fließt gar kein Strom.', 'Die Lampe leuchtet besonders hell.'], a: 0},
- {t: 'mc', id: 'k3-u7', q: 'Eine LED leuchtet nicht. Die Batterie ist in Ordnung. Was kannst du tun?', opts: ['Die LED umdrehen: Langer Draht an den Pluspol.', 'Eine stärkere Batterie nehmen.', 'Ein längeres Kabel nehmen.'], a: 0},
+ {t: 'mc', id: 'k3-u5', q: 'Was ist ein Kurzschluss?', opts: ['eine direkte Verbindung der beiden Pole ohne Gerät', 'ein sehr kurzes Kabel mit einer Lampe dazwischen', 'ein offener Schalter, durch den kein Strom fließt'], a: 0},
+ {t: 'mc', id: 'k3-u6', q: 'Was passiert bei einem Kurzschluss?', opts: ['Ein sehr starker Strom fließt. Kabel und Quelle werden heiß.', 'Es fließt gar kein Strom, weil das Gerät fehlt.', 'Die Lampe leuchtet besonders hell und lange.'], a: 0},
+ {t: 'mc', id: 'k3-u7', q: 'Eine LED leuchtet nicht. Die Batterie ist in Ordnung. Was kannst du tun?', opts: ['Die LED umdrehen: Langer Draht an den Pluspol.', 'Eine stärkere Batterie mit mehr Spannung nehmen.', 'Ein längeres Kabel zwischen Batterie und LED nehmen.'], a: 0},
  {t: 'mc', id: 'k3-u8', q: 'Ein Lämpchen hat die Aufschrift „4,8 V“. Welche Batterie passt am besten?', opts: ['4,5 V', '1,5 V', '9 V', '230 V (Steckdose)'], a: 0, row: true},
- {t: 'mc', id: 'k3-u9', label: 'Knobelaufgabe ⭐', q: 'Warum ist ein Schaltplan oft besser als ein Foto?', opts: ['Er ist schnell gezeichnet und übersichtlich. Jeder versteht die Zeichen.', 'Er ist bunter.', 'Er zeigt genau, wie die Kabel aussehen.'], a: 0},
+ {t: 'mc', id: 'k3-u9', label: 'Knobelaufgabe ⭐', q: 'Warum ist ein Schaltplan oft besser als ein Foto?', opts: ['Er ist schnell gezeichnet und übersichtlich. Jeder versteht die Zeichen.', 'Er ist bunter und sieht deshalb schöner aus als ein Foto.', 'Er zeigt genau, wie die Kabel und Geräte wirklich aussehen.'], a: 0},
 
  {t: 'h2', text: '🔧 Versuch', id: 'k3-V'},
  {t: 'html', html: `<div class="box safety"><div class="boxtitle">⚠️ Regeln</div>Nur Batterien oder Schulnetzgeräte benutzen. Erst aufbauen, dann einschalten. Keine Kurzschlüsse! Wenn etwas heiß wird: sofort trennen.</div>
@@ -2913,7 +2974,7 @@ const K3 = [
    {t: 'mc', id: 'k3-t1', q: 'Was braucht man mindestens für einen Stromkreis?', opts: ['Quelle, Gerät und Leitungen', 'nur eine Batterie', 'Lampe und Schalter'], a: 0},
    {t: 'mc', id: 'k3-t2', q: `Was zeigt dieses Schaltzeichen? ${sz('sw')}`, opts: ['einen offenen Schalter', 'eine Lampe', 'eine Batterie'], a: 0, row: true},
    {t: 'mc', id: 'k3-t3', q: 'Der Schalter ist offen. Was gilt?', opts: ['Der Stromkreis ist unterbrochen. Es fließt kein Strom.', 'Es fließt Strom, aber die Lampe leuchtet nicht.', 'Es gibt einen Kurzschluss.'], a: 0},
-   {t: 'mc', id: 'k3-t4', q: 'Warum muss man Kurzschlüsse vermeiden?', opts: ['Kabel und Quelle werden sehr heiß – es kann brennen.', 'Die Lampe leuchtet zu hell.', 'Es passiert nichts.'], a: 0},
+   {t: 'mc', id: 'k3-t4', q: 'Warum muss man Kurzschlüsse vermeiden?', opts: ['Kabel und Quelle werden sehr heiß – es kann brennen.', 'Die Lampe leuchtet zu hell und geht dann sofort kaputt.', 'Es passiert nichts, weil kein Gerät im Stromkreis ist.'], a: 0},
    {t: 'mc', id: 'k3-t5', q: 'Wie muss eine LED angeschlossen werden?', opts: ['langer Draht an den Pluspol', 'langer Draht an den Minuspol', 'egal wie'], a: 0, row: true},
    {t: 'mc', id: 'k3-t6', q: 'Welcher Gegenstand schließt die Lücke in einem Stromkreis so, dass die Lampe leuchtet?', opts: ['ein Eisennagel', 'ein Holzstäbchen', 'ein Gummiband', 'ein Glasstab'], a: 0, row: true}]}
 ];
@@ -2946,7 +3007,7 @@ const K4 = [
  {t: 'mc', id: 'k4-u5', q: 'Eine Klingel soll klingeln, wenn man an der Haustür <b>oder</b> an der Wohnungstür drückt. Welche Schaltung?', opts: ['ODER-Schaltung (Schalter parallel)', 'UND-Schaltung (Schalter in Reihe)', 'Reihenschaltung von zwei Klingeln'], a: 0},
  {t: 'cloze', id: 'k4-u6', q: 'UND-Schaltung: Wann leuchtet die Lampe?', lines: ['S1 zu, S2 zu: {*leuchtet|leuchtet nicht}', 'S1 zu, S2 offen: {*leuchtet nicht|leuchtet}', 'S1 offen, S2 zu: {*leuchtet nicht|leuchtet}', 'S1 offen, S2 offen: {*leuchtet nicht|leuchtet}']},
  {t: 'cloze', id: 'k4-u7', q: 'ODER-Schaltung: Wann leuchtet die Lampe?', lines: ['S1 zu, S2 zu: {*leuchtet|leuchtet nicht}', 'S1 zu, S2 offen: {*leuchtet|leuchtet nicht}', 'S1 offen, S2 zu: {*leuchtet|leuchtet nicht}', 'S1 offen, S2 offen: {*leuchtet nicht|leuchtet}']},
- {t: 'mc', id: 'k4-u8', q: 'Wo braucht man eine Wechselschaltung?', opts: ['Licht im Flur oder im Treppenhaus mit Schaltern an beiden Enden', 'Heckenschere', 'Taschenlampe'], a: 0},
+ {t: 'mc', id: 'k4-u8', q: 'Wo braucht man eine Wechselschaltung?', opts: ['Licht im Flur oder im Treppenhaus mit Schaltern an beiden Enden', 'eine Heckenschere mit zwei Griffen und zwei Schaltern', 'eine Taschenlampe mit einem Schalter am Griff'], a: 0},
  {t: 'mc', id: 'k4-u9', label: 'Knobelaufgabe ⭐', q: 'Zwei Lampen sind parallel geschaltet. Du drehst eine Lampe heraus. Was passiert mit der anderen?', opts: ['Sie leuchtet genauso hell weiter.', 'Sie geht aus.', 'Sie leuchtet doppelt so hell.'], a: 0},
 
  {t: 'h2', text: '🔧 Versuch', id: 'k4-V'},
@@ -3013,11 +3074,11 @@ const K5 = [
  {t: 'match', id: 'k5-u0', label: 'Wörter-Check', q: 'Welches englische Wort passt?', pairs: [['die Spannung', 'voltage'], ['die Stromstärke', 'current'], ['der Widerstand', 'resistance'], ['das Gefälle', 'slope'], ['die Pumpe', 'pump']]},
  {t: 'match', id: 'k5-u1', q: 'Was gehört zusammen? (Wasser → Strom)', pairs: [['Pumpe', 'Batterie'], ['Wassermenge pro Sekunde', 'Stromstärke'], ['Engstelle', 'Widerstand'], ['Wasserrad', 'Lampe'], ['Rohr', 'Kabel']]},
  {t: 'match', id: 'k5-u2', q: 'Größe und Einheit: Was passt zusammen?', pairs: [['Spannung', 'Volt (V)'], ['Stromstärke', 'Ampere (A)'], ['Widerstand', 'Ohm (Ω)']]},
- {t: 'mc', id: 'k5-u3', q: 'Im Bild: Volt schiebt stärker, Ohm bleibt gleich. Was passiert mit Ampere?', opts: ['Es kommt mehr Ampere durch: Die Stromstärke wird größer.', 'Es kommt weniger durch.', 'Nichts ändert sich.'], a: 0},
+ {t: 'mc', id: 'k5-u3', q: 'Im Bild: Volt schiebt stärker, Ohm bleibt gleich. Was passiert mit Ampere?', opts: ['Es kommt mehr Ampere durch: Die Stromstärke wird größer.', 'Es kommt weniger durch: Die Stromstärke wird kleiner.', 'Nichts ändert sich: Die Stromstärke bleibt gleich.'], a: 0},
  {t: 'mc', id: 'k5-u4', q: 'Im Bild: Ohm drückt stärker zu, Volt schiebt gleich. Was passiert?', opts: ['Die Stromstärke wird kleiner.', 'Die Stromstärke wird größer.', 'Die Spannung wird größer.'], a: 0},
- {t: 'mc', id: 'k5-u5', q: 'Ein Fluss ist steil, aber voller Felsen. Was gilt?', opts: ['Das Wasser wird stark gebremst – es fließt trotz Gefälle wenig Wasser pro Sekunde.', 'Das Wasser fließt besonders schnell.', 'Das Gefälle verschwindet.'], a: 0},
+ {t: 'mc', id: 'k5-u5', q: 'Ein Fluss ist steil, aber voller Felsen. Was gilt?', opts: ['Das Wasser wird stark gebremst – pro Sekunde fließt wenig Wasser.', 'Das Wasser fließt besonders schnell, weil das Rohr eng ist.', 'Das Gefälle verschwindet, und das Wasser bleibt ganz stehen.'], a: 0},
  {t: 'mc', id: 'k5-u6', q: '„Die Batterie ist leer.“ Was bedeutet das im Wassermodell?', opts: ['Die Pumpe hat keinen Antrieb mehr.', 'Das Rohr hat kein Wasser mehr.', 'Die Engstelle ist verstopft.'], a: 0, explain: 'Die Elektronen sind immer noch im Draht – aber nichts treibt sie mehr an.'},
- {t: 'mc', id: 'k5-u7', label: 'Knobelaufgabe ⭐', q: 'Wo stimmt das Wassermodell <b>nicht</b> mit dem Stromkreis überein?', opts: ['Aus einem kaputten Rohr läuft Wasser heraus – aus einem offenen Kabel laufen keine Elektronen heraus.', 'Beide fließen im Kreis.', 'Beide brauchen einen Antrieb.'], a: 0},
+ {t: 'mc', id: 'k5-u7', label: 'Knobelaufgabe ⭐', q: 'Wo stimmt das Wassermodell <b>nicht</b> mit dem Stromkreis überein?', opts: ['Aus einem kaputten Rohr läuft Wasser – aus einem offenen Kabel keine Elektronen.', 'Beide fließen im Kreis – das Wasser im Rohr und die Elektronen im Kabel.', 'Beide brauchen einen Antrieb – das ist die Pumpe bzw. die Batterie.'], a: 0},
 
  {t: 'h2', text: '📝 Test', id: 'k5-Tst'},
  {t: 'test', id: 'k5-T', title: 'Test Kapitel 5: Das Wassermodell', items: [
@@ -3049,15 +3110,15 @@ const K6 = [
  heftFoto(6, 'Zeichne die zwei Schaltpläne: Amperemeter in Reihe, Voltmeter parallel.'),
 
  {t: 'h2', text: '✏️ Üben', id: 'k6-U'},
- {t: 'mc', id: 'k6-u1', q: 'Wie wird ein Amperemeter angeschlossen?', opts: ['in Reihe – der Strom muss hindurchfließen', 'parallel zur Lampe', 'nur an den Pluspol'], a: 0},
- {t: 'mc', id: 'k6-u2', q: 'Wie wird ein Voltmeter angeschlossen?', opts: ['parallel – an zwei Stellen des Stromkreises', 'in Reihe', 'gar nicht, es misst ohne Kabel'], a: 0},
+ {t: 'mc', id: 'k6-u1', q: 'Wie wird ein Amperemeter angeschlossen?', opts: ['in Reihe – der Strom muss hindurchfließen', 'parallel zur Lampe – an zwei Stellen', 'nur an den Pluspol der Batterie'], a: 0},
+ {t: 'mc', id: 'k6-u2', q: 'Wie wird ein Voltmeter angeschlossen?', opts: ['parallel – an zwei Stellen des Stromkreises', 'in Reihe – der Strom muss hindurch', 'gar nicht, es misst ganz ohne Kabel'], a: 0},
  {t: 'mc', id: 'k6-u3', q: 'Vor einer Lampe misst du 0,3 A. Was misst du <b>hinter</b> der Lampe?', opts: ['0,3 A', 'weniger als 0,3 A, weil die Lampe Strom verbraucht', '0 A'], a: 0, explain: 'Die Lampe verbraucht keine Ladung – nur Energie. Die Stromstärke ist überall im unverzweigten Stromkreis gleich.'},
  {t: 'num', id: 'k6-u4', q: 'Rechne um: 0,25 A = ? mA', pre: '0,25 A =', unit: 'mA', a: 250, tol: .001},
  {t: 'num', id: 'k6-u5', q: 'Rechne um: 20 mA = ? A', pre: '20 mA =', unit: 'A', a: .02, tol: .001},
- {t: 'mc', id: 'k6-u6', q: 'Was passiert, wenn man ein Amperemeter <b>parallel</b> zur Lampe anschließt?', opts: ['Kurzschluss! Das Amperemeter kann kaputtgehen.', 'Es misst die Spannung.', 'Nichts – es zeigt 0 A.'], a: 0},
+ {t: 'mc', id: 'k6-u6', q: 'Was passiert, wenn man ein Amperemeter <b>parallel</b> zur Lampe anschließt?', opts: ['Kurzschluss! Das Amperemeter kann kaputtgehen.', 'Es misst dann die Spannung statt der Stromstärke.', 'Nichts – es zeigt einfach 0 A an.'], a: 0},
  {t: 'mc', id: 'k6-u7', q: 'Du misst die Spannung an einem Kabel (zwischen seinen beiden Enden). Was zeigt das Voltmeter?', opts: ['(fast) 0 V', 'die Spannung der Batterie', 'einen sehr großen Wert'], a: 0},
  {t: 'mc', id: 'k6-u8', q: 'Welche Aussage ist richtig?', opts: ['Ohne Spannung fließt kein Strom.', 'Eine Spannung gibt es nur, wenn ein Strom fließt.', 'Spannung und Strom sind dasselbe.'], a: 0, explain: 'Eine Batterie hat auch eine Spannung, wenn nichts angeschlossen ist. Aber ohne Spannung kein Strom.'},
- {t: 'mc', id: 'k6-u9', label: 'Knobelaufgabe ⭐', q: 'Zwei Lampen: Eine hängt an einer 4,5-V-Batterie, eine an der Steckdose (230 V). Durch beide fließen 0,26 A. Welche leuchtet heller?', opts: ['die Lampe an 230 V – größere Spannung, mehr Energie', 'die Lampe an 4,5 V', 'beide gleich – gleiche Stromstärke'], a: 0},
+ {t: 'mc', id: 'k6-u9', label: 'Knobelaufgabe ⭐', q: 'Zwei Lampen: Eine hängt an einer 4,5-V-Batterie, eine an der Steckdose (230 V). Durch beide fließen 0,26 A. Welche leuchtet heller?', opts: ['die Lampe an 230 V – größere Spannung, mehr Energie', 'die Lampe an 4,5 V – kleinere Spannung, mehr Energie', 'beide gleich – gleiche Stromstärke, gleiche Energie'], a: 0},
 
  {t: 'h2', text: '🔧 Versuch', id: 'k6-V'},
  {t: 'html', html: `<div class="vstep"><div class="vn">1</div><div><b>Stromstärke messen</b> (wenn deine Lehrkraft Messgeräte austeilt). Baue Batterie, Lampe und Amperemeter in Reihe. Miss die Stromstärke <b>vor</b> und <b>hinter</b> der Lampe.</div></div>`},
@@ -3112,7 +3173,7 @@ const K7 = [
  {t: 'num', id: 'k7-u3', q: 'Durch einen Widerstand von 50 Ω fließen 0,2 A. Welche Spannung liegt an?', pre: 'U =', unit: 'V', a: 10, tol: .01, hint: 'U = R · I'},
  {t: 'num', id: 'k7-u4', q: 'Ein Festwiderstand: 4,0 V, 1,2 mA. Berechne R. (Achtung: mA in A umrechnen!)', pre: 'R ≈', unit: 'Ω', a: 3333, tol: .01},
  {t: 'mc', id: 'k7-u5', q: 'Konstantandraht: Bei 2 V fließen 0,1 A. Wie viel fließt bei 6 V?', opts: ['0,3 A', '0,2 A', '0,6 A', '0,1 A'], a: 0, row: true, explain: 'Dreifache Spannung → dreifache Stromstärke (ohmsches Gesetz).'},
- {t: 'mc', id: 'k7-u6', q: 'Warum ist die Kennlinie einer Glühlampe keine Gerade?', opts: ['Der Glühdraht wird heiß. Dann wird sein Widerstand größer.', 'Glühlampen haben keinen Widerstand.', 'Die Spannung ist zu klein.'], a: 0},
+ {t: 'mc', id: 'k7-u6', q: 'Warum ist die Kennlinie einer Glühlampe keine Gerade?', opts: ['Der Glühdraht wird heiß. Dann wird sein Widerstand größer.', 'Glühlampen haben gar keinen Widerstand, nur Drähte.', 'Die Spannung ist für die Glühlampe viel zu klein.'], a: 0},
  {t: 'mc', id: 'k7-u7', q: 'Welcher Draht hat den <b>größten</b> Widerstand?', opts: ['lang und dünn', 'kurz und dick', 'lang und dick', 'kurz und dünn'], a: 0, row: true},
  {t: 'mc', id: 'k7-u8', q: 'Zwei Drähte, gleiche Spannung: Durch Draht A fließen 0,5 A, durch Draht B 0,1 A. Welcher hat den größeren Widerstand?', opts: ['Draht B', 'Draht A', 'beide gleich'], a: 0, row: true},
  {t: 'num', id: 'k7-u9', label: 'Knobelaufgabe ⭐', q: 'Eine Lampe (4 V, 0,1 A) soll an einem 6-V-Akku leuchten. Dafür baut man einen <b>Vorwiderstand</b> in Reihe: An ihm sollen die übrigen 2 V liegen. Wie groß muss er sein?', pre: 'R =', unit: 'Ω', a: 20, tol: .01, hint: 'R = 2 V : 0,1 A'},
@@ -3128,7 +3189,7 @@ const K7 = [
    {t: 'mc', id: 'k7-t1', q: 'Die Einheit des Widerstands ist …', opts: ['Ohm (Ω)', 'Ampere (A)', 'Volt (V)'], a: 0, row: true},
    {t: 'num', id: 'k7-t2', q: 'U = 12 V, I = 0,5 A. Berechne R.', pre: 'R =', unit: 'Ω', a: 24, tol: .01},
    {t: 'num', id: 'k7-t3', q: 'R = 30 Ω, U = 6 V. Berechne I.', pre: 'I =', unit: 'A', a: .2, tol: .01},
-   {t: 'mc', id: 'k7-t4', q: 'Was sagt das ohmsche Gesetz?', opts: ['Bei gleicher Temperatur sind I und U proportional.', 'Der Widerstand ist immer null.', 'Die Spannung ist überall gleich.'], a: 0},
+   {t: 'mc', id: 'k7-t4', q: 'Was sagt das ohmsche Gesetz?', opts: ['Bei gleicher Temperatur sind I und U proportional.', 'Der Widerstand ist bei jedem Leiter immer null.', 'Die Spannung ist überall im Stromkreis gleich groß.'], a: 0},
    {t: 'mc', id: 'k7-t5', q: 'Ein Draht wird doppelt so lang. Sein Widerstand wird …', opts: ['größer', 'kleiner', 'gleich'], a: 0, row: true},
    {t: 'num', id: 'k7-t6', q: 'R = 10 Ω, I = 0,4 A. Berechne U.', pre: 'U =', unit: 'V', a: 4, tol: .01}]}
 ];
@@ -3212,12 +3273,12 @@ const K9 = [
 
  {t: 'h2', text: '✏️ Üben', id: 'k9-U'},
  {t: 'match', id: 'k9-u1', q: 'Welche Wirkung nutzt das Gerät hauptsächlich?', pairs: [['Wasserkocher', 'Wärmewirkung'], ['LED-Taschenlampe', 'Lichtwirkung'], ['Türklingel', 'magnetische Wirkung'], ['Akku laden', 'chemische Wirkung']]},
- {t: 'mc', id: 'k9-u2', q: 'Warum ersetzt man Glühlampen durch LEDs?', opts: ['LEDs brauchen viel weniger Energie für dasselbe Licht.', 'LEDs sind heißer.', 'Glühlampen sind zu hell.'], a: 0},
- {t: 'mc', id: 'k9-u3', q: 'Was passiert in einer Sicherung bei einem Kurzschluss?', opts: ['Der Schmelzdraht wird heiß, schmilzt und unterbricht den Stromkreis.', 'Die Sicherung macht den Strom stärker.', 'Die Sicherung leuchtet auf.'], a: 0},
+ {t: 'mc', id: 'k9-u2', q: 'Warum ersetzt man Glühlampen durch LEDs?', opts: ['LEDs brauchen viel weniger Energie für dasselbe Licht.', 'LEDs werden heißer und geben deshalb mehr Licht ab.', 'Glühlampen sind für die Wohnung viel zu hell.'], a: 0},
+ {t: 'mc', id: 'k9-u3', q: 'Was passiert in einer Sicherung bei einem Kurzschluss?', opts: ['Der Schmelzdraht wird heiß, schmilzt und unterbricht den Stromkreis.', 'Die Sicherung macht den Strom stärker, damit das Gerät läuft.', 'Die Sicherung leuchtet auf und warnt so vor Gefahr.'], a: 0},
  {t: 'mc', id: 'k9-u4', q: 'Wie kannst du einen Elektromagneten stärker machen?', opts: ['mehr Windungen', 'größere Stromstärke', 'einen Eisenkern einsetzen', 'den Strom ausschalten'], a: [0, 1, 2]},
- {t: 'mc', id: 'k9-u5', q: 'Was ist ein Vorteil des Elektromagneten gegenüber einem Dauermagneten?', opts: ['Man kann ihn ein- und ausschalten.', 'Er braucht keinen Strom.', 'Er hat keine Pole.'], a: 0},
+ {t: 'mc', id: 'k9-u5', q: 'Was ist ein Vorteil des Elektromagneten gegenüber einem Dauermagneten?', opts: ['Man kann ihn ein- und ausschalten.', 'Er braucht keinen Strom, um magnetisch zu sein.', 'Er hat keine Pole wie ein Dauermagnet.'], a: 0},
  {t: 'mc', id: 'k9-u6', q: 'Welche Gase entstehen, wenn Strom durch Wasser (mit Säure) fließt?', opts: ['Wasserstoff und Sauerstoff', 'Luft und Dampf', 'Kohlenstoffdioxid'], a: 0},
- {t: 'mc', id: 'k9-u7', label: 'Knobelaufgabe ⭐', q: 'Eine Glühlampe wird nach einiger Zeit heiß, eine LED kaum. Was bedeutet das?', opts: ['Die Glühlampe wandelt viel Energie in Wärme um statt in Licht.', 'Die LED bekommt keinen Strom.', 'Die Glühlampe ist kaputt.'], a: 0},
+ {t: 'mc', id: 'k9-u7', label: 'Knobelaufgabe ⭐', q: 'Eine Glühlampe wird nach einiger Zeit heiß, eine LED kaum. Was bedeutet das?', opts: ['Die Glühlampe wandelt viel Energie in Wärme um statt in Licht.', 'Die LED bekommt in diesem Stromkreis keinen Strom.', 'Die Glühlampe ist kaputt und leuchtet deshalb schwach.'], a: 0},
 
  {t: 'h2', text: '🔧 Versuch', id: 'k9-V'},
  {t: 'html', html: `<div class="vstep"><div class="vn">1</div><div><b>Elektromagnet bauen</b> (wenn das Material da ist). Wickle isolierten Draht 20- bis 30-mal um einen Eisennagel. Schließe die Enden kurz an eine Batterie an. Wie viele Büroklammern kannst du hochheben? (Nicht zu lange anschließen – der Draht wird warm!)</div></div>`},
@@ -3228,9 +3289,9 @@ const K9 = [
  {t: 'test', id: 'k9-T', title: 'Test Kapitel 9: Wirkungen des Stroms', items: [
    {t: 'mc', id: 'k9-t1', q: 'Welche vier Wirkungen hat der elektrische Strom?', opts: ['Wärme, Licht, Magnetismus, Chemie', 'Wärme, Kälte, Licht, Schall', 'Licht, Farbe, Gewicht, Chemie'], a: 0},
    {t: 'mc', id: 'k9-t2', q: 'Ein Föhn nutzt vor allem die …', opts: ['Wärmewirkung', 'chemische Wirkung', 'Lichtwirkung'], a: 0, row: true},
-   {t: 'mc', id: 'k9-t3', q: 'Wozu dient eine Sicherung?', opts: ['Sie unterbricht den Stromkreis, wenn der Strom zu stark ist.', 'Sie macht den Strom stärker.', 'Sie speichert Strom.'], a: 0},
+   {t: 'mc', id: 'k9-t3', q: 'Wozu dient eine Sicherung?', opts: ['Sie unterbricht den Stromkreis, wenn der Strom zu stark ist.', 'Sie macht den Strom stärker, wenn das Gerät mehr braucht.', 'Sie speichert Strom für den Fall, dass er ausfällt.'], a: 0},
    {t: 'mc', id: 'k9-t4', q: 'Ein Elektromagnet besteht aus …', opts: ['einer Spule mit Eisenkern', 'zwei Dauermagneten', 'einer Batterie und einer Lampe'], a: 0},
-   {t: 'mc', id: 'k9-t5', q: 'Was passiert mit einem Elektromagneten, wenn man den Strom ausschaltet?', opts: ['Er ist (fast) nicht mehr magnetisch.', 'Er wird stärker.', 'Er bleibt genauso stark.'], a: 0},
+   {t: 'mc', id: 'k9-t5', q: 'Was passiert mit einem Elektromagneten, wenn man den Strom ausschaltet?', opts: ['Er ist (fast) nicht mehr magnetisch.', 'Er wird noch stärker, weil sich der Eisenkern auflädt.', 'Er bleibt genauso stark wie mit Strom.'], a: 0},
    {t: 'mc', id: 'k9-t6', q: 'Die chemische Wirkung zerlegt Wasser in …', opts: ['Wasserstoff und Sauerstoff', 'Salz und Säure', 'Eis und Dampf'], a: 0}]}
 ];
 const ALL_K = [K1, K2, K3, K4, K5, K6, K7, K8, K9];
@@ -3363,7 +3424,7 @@ function buildTraining(){
     $('#tNameMsg').textContent='';
     if(e.target.checked) awardStar('t-1', $('#tStage'));
   });
-  const needStar=()=>{ if(!STATE.solved['t-1']){ toast('Hol dir zuerst den Stern in Schritt 1.'); return false; } return true; };
+  const needStar=()=>{ if(!STATE.solved['t-1'] && !LK.on()){ toast('Hol dir zuerst den Stern in Schritt 1.'); return false; } return true; };
   $('#tSaveFile').onclick=()=>{ if(needStar()) saveFile(); };
   if(canShare) $('#tShare').onclick=()=>{ if(needStar()) shareFile(); };
   $('#tCopy').onclick=()=>{ if(needStar()) copyCode($('#tCode')); };
